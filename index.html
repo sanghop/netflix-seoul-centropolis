@@ -2087,6 +2087,7 @@ const skyMaterial=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniform
 const sky=new T.Mesh(new T.SphereGeometry(1800,38,18),skyMaterial);sky.renderOrder=-100;scene.add(sky);
 new T.TextureLoader().load(SKY_URL,tex=>{tex.encoding=T.sRGBEncoding;tex.mapping=T.EquirectangularReflectionMapping;scene.environment=tex;skyMaterial.uniforms.photo.value=tex;skyMaterial.uniforms.ready.value=1;dirty=true});
 let mode='city',lux=false,dirty=true,orbit=0,elev=.38,radius=200,yaw=0,pitch=0;
+let stairCameraOffset=0;
 let aim=V(),eye=V(),keys=new Set(),walkingTo=null,lastTime=0,drag=null;
 const ray=new T.Raycaster(),floorPlane=new T.Plane(V(0,1,0),-site.floorY-.05);
 const local=p=>floor.worldToLocal(p.clone()),world=p=>floor.localToWorld(p.clone());
@@ -2125,6 +2126,7 @@ function selectLevel(level,fromStair=false){
  activeLevel=level;floor=item.group;layout=item.layout;daylight=item.daylight;
  floorPlane.constant=-floor.position.y-.05;syncStoreys();
  if(!fromStair){
+  stairCameraOffset=0;
   walkingTo=null;keys.clear();
   if(mode==='inside'){point.y=floor.position.y+1.64;eye.copy(safeEntry(point))}
   if(mode==='cut')aim.y=floor.position.y;
@@ -2132,6 +2134,7 @@ function selectLevel(level,fromStair=false){
  updateLight();pose();
 }
 function changeMode(next,p){
+ stairCameraOffset=0;
  mode=next;walkingTo=null;keys.clear();camera.fov=48;camera.updateProjectionMatrix();syncStoreys();
  if(next==='inside'){eye.copy(safeEntry(p));eye.y=floor.position.y+1.64;yaw=site.heading;pitch=.015}
  else{aim.set(0,next==='city'?52:floor.position.y,0);orbit=next==='city'?-2.45:site.heading+.14;elev=next==='city'?.34:.94;radius=next==='city'?Math.max(205,142/camera.aspect):Math.max(66,74/camera.aspect)}
@@ -2141,7 +2144,7 @@ function changeMode(next,p){
  updateLight();pose();dirty=true;
 }
 function pose(){
- if(mode==='inside'){camera.position.copy(eye);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0,'YXZ')}
+ if(mode==='inside'){camera.position.copy(eye);camera.position.y+=stairCameraOffset;camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0,'YXZ')}
  else{camera.position.copy(aim).add(V(Math.sin(orbit)*radius*Math.cos(elev),radius*Math.sin(elev),Math.cos(orbit)*radius*Math.cos(elev)));camera.lookAt(aim)}
  camera.updateMatrixWorld();const dir=camera.getWorldDirection(V()),b=(Math.atan2(dir.x,-dir.z)*180/Math.PI+360)%360;
  q('.kb-ring i').style.transform='rotate('+(-b)+'deg)';
@@ -2174,11 +2177,13 @@ for(const button of document.querySelectorAll('[data-mode]'))button.onclick=()=>
 for(const button of document.querySelectorAll('#floorLevels button')) button.onclick=()=>selectLevel(Number(button.dataset.level));
 q('#terrace').onclick=()=>{
  const door=layout.terraceDoor;if(!door)return;
+ stairCameraOffset=0;
  eye.copy(world(V(door.x,1.64,door.z-1.05)));yaw=site.heading+Math.PI;pitch=-.06;
  walkingTo=null;keys.clear();pose();canvas.focus();
 };
 q('#stairs').onclick=()=>{
  const entry=centropolisStairEntry(activeLevel);
+ stairCameraOffset=0;
  eye.copy(world(V(entry.x,1.64,entry.z)));yaw=site.heading-Math.PI/2;pitch=-.12;
  walkingTo=null;keys.clear();pose();canvas.focus();
 };
@@ -2213,7 +2218,16 @@ function moveEye(test){
 function frame(t){requestAnimationFrame(frame);const dt=Math.min(.055,(t-lastTime)/1000);lastTime=t;
  if(mode==='inside'&&(keys.size||walkingTo)){const f=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown')),r=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
  const d=walkingTo?walkingTo.clone().sub(eye):V(r*Math.cos(yaw)-f*Math.sin(yaw),0,-f*Math.cos(yaw)-r*Math.sin(yaw));d.y=0;
- if(walkingTo&&d.length()<.2)walkingTo=null;else{d.normalize().multiplyScalar(dt*2.8);const start=eye.clone();for(const key of ['x','z']){const test=eye.clone();test[key]+=d[key];moveEye(test)}if(start.equals(eye))walkingTo=null;else pose()}}
+ if(walkingTo&&d.length()<.2)walkingTo=null;else{d.normalize().multiplyScalar(dt*2.8);const start=eye.clone();for(const key of ['x','z']){const test=eye.clone();test[key]+=d[key];moveEye(test)}if(start.equals(eye))walkingTo=null;else{
+   stairCameraOffset+=start.y-eye.y;
+   pose();
+  }}}
+ // Ease only the camera height while the feet stay on the actual tread.
+ if(mode==='inside'&&stairCameraOffset!==0){
+  stairCameraOffset*=Math.exp(-dt/.085);
+  if(Math.abs(stairCameraOffset)<.001)stairCameraOffset=0;
+  pose();
+ }
  if(dirty){
   if(scene.environment&&scene.userData.captureFacadeReflection){
    scene.userData.captureFacadeReflection(renderer,scene);delete scene.userData.captureFacadeReflection;
