@@ -723,7 +723,7 @@ const paneMaps=makePaneMaps();
   if(id===A){
    for(let i=0;i<26;i++){
     const layer=i<5?target:i<=8?projectFacades.get(i+1):upper;
-    if(i<5)shell(layer,ps,levels[i],levels[i+1],0,i===4);
+    if(i<5)shell(layer,ps,levels[i],levels[i+1],0,false);
     if(i===25)shell(layer,ps,h-.10,h,0,true,towerFrame);
     if(i>=5)towerStorey(layer,ps,i,levels[i],levels[i+1],17);
    }
@@ -781,6 +781,13 @@ const paneMaps=makePaneMaps();
   });
  }
  const roofShape=new T.Shape(podium.map(([x,z])=>new T.Vector2(x,-z)));
+ // The sixth-floor slab owns the interior surface at the podium roof level.
+ const cos=Math.cos(d.heading),sin=Math.sin(d.heading);
+ const indoorEdge=centropolisFloorBoundary().map(([u,v])=>{
+  const [x,z]=centropolisFloorPoint(u,v);
+  return new T.Vector2(cos*x*d.scaleX+sin*z*d.scaleZ,sin*x*d.scaleX-cos*z*d.scaleZ);
+ });
+ roofShape.holes.push(new T.Path(indoorEdge));
  const pavers=canvas(256,256),pg=pavers.getContext('2d');
  pg.fillStyle='#afa99c';pg.fillRect(0,0,256,256);
  for(let row=0;row<4;row++)for(let col=-1;col<2;col++){
@@ -1232,11 +1239,15 @@ function proposalFloor(T, level, slab, X, Z) {
 
 // Furniture, floor and partition tracing in drawing-image coordinates.
 // The reference has no spot elevations. All vertical dimensions are concept dimensions in metres.
+function centropolisFloorBoundary() {
+  return [[184,190],[1196,190],[1196,449],[1174,449],[1174,502],[1250,502],
+    [1250,839],[265,839],[265,580],[279,580],[279,527],[184,527]];
+}
+function centropolisFloorPoint(u,v) { return [(u-715)*.064,(v-513)*.064]; }
 function buildInterior(T, group, level=9, storeyHeight=4.2) {
   const scale = 0.064;
-  const X = u => (u - 715) * scale, Z = v => (v - 513) * scale;
-  const boundary = [[184,190],[1196,190],[1196,449],[1174,449],[1174,502],[1250,502],
-    [1250,839],[265,839],[265,580],[279,580],[279,527],[184,527]];
+  const X = u => centropolisFloorPoint(u,513)[0], Z = v => centropolisFloorPoint(715,v)[1];
+  const boundary = centropolisFloorBoundary();
   const outline = boundary.map(([u,v]) => [X(u), Z(v)]);
   const blockers = [], daylightBlockers = [], rooms = [];
   let seats = 0;
