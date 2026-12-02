@@ -1283,7 +1283,8 @@ const paneMaps=makePaneMaps();
  title('① 종각역',d.station[0],7,d.station[1]);
  const A=840120858,B=840120859,daylight=[],seenLabels=new Set();
  // Register the shell and the roof opening to the same floor drawing and world transform.
- const cA=Math.cos(d.heading),sA=Math.sin(d.heading);
+ const floorHeading=d.heading+Math.PI;
+ const cA=Math.cos(floorHeading),sA=Math.sin(floorHeading);
  const drawnA=centropolisFloorBoundary().map(([u,v])=>{
   const [px,pz]=centropolisFloorPoint(u,v),x=px*d.scaleX,z=pz*d.scaleZ;
   return [cA*x+sA*z,-sA*x+cA*z];
@@ -1524,7 +1525,7 @@ const paneMaps=makePaneMaps();
   band.scale.y=(levels[level]-levels[level-1])/(levels[9]-levels[8]);
   band.position.y=levels[level-1]-band.scale.y*levels[8];
  }
- return {createStreetActivity:()=>buildStreetActivity(T,scene,paved,elevation,widths),onTerrace,setDaylight:value=>{materials.forEach(m=>m.emissiveIntensity=.045+.95*(1-value));litGlass.emissiveIntensity=.65*(1-value)},target,upper,band,levels,labels,heading:d.heading,lat:d.lat,lon:d.lon,scaleX:d.scaleX,scaleZ:d.scaleZ,floorY,cut:on=>setView(on?'cut':'city'),setView};
+ return {createStreetActivity:()=>buildStreetActivity(T,scene,paved,elevation,widths),onTerrace,setDaylight:value=>{materials.forEach(m=>m.emissiveIntensity=.045+.95*(1-value));litGlass.emissiveIntensity=.65*(1-value)},target,upper,band,levels,labels,heading:d.heading,floorHeading,lat:d.lat,lon:d.lon,scaleX:d.scaleX,scaleZ:d.scaleZ,floorY,cut:on=>setView(on?'cut':'city'),setView};
 }
 
 // Pixel coordinates below refer to the 1452 × 971 L9 sheet, using its common structural grid.
@@ -2663,7 +2664,7 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),camera=new T.PerspectiveCamera(48,1,.12,3500);
 const site=buildCity(T,scene),storeys=new Map();
 for(let level=6;level<=9;level++){
- const group=new T.Group();group.position.y=site.levels[level-1];group.rotation.y=site.heading;
+ const group=new T.Group();group.position.y=site.levels[level-1];group.rotation.y=site.floorHeading;
  group.scale.set(site.scaleX||1,1,site.scaleZ||1);scene.add(group);
  const layout=buildInterior(T,group,level,site.levels[level]-group.position.y);
  group.updateMatrixWorld(true);
@@ -2728,7 +2729,7 @@ function selectLevel(level,fromStair=false){
 function changeMode(next,p){
  stairCameraOffset=0;
  mode=next;walkingTo=null;keys.clear();camera.fov=48;camera.updateProjectionMatrix();syncStoreys();
- if(next==='inside'){eye.copy(safeEntry(p));eye.y=floor.position.y+1.64;yaw=site.heading;pitch=.015}
+ if(next==='inside'){eye.copy(safeEntry(p));eye.y=floor.position.y+1.64;yaw=site.floorHeading;pitch=.015}
  else{aim.set(0,next==='city'?52:floor.position.y,0);orbit=next==='city'?-2.45:site.heading+.14;elev=next==='city'?.34:.94;radius=next==='city'?Math.max(205,142/camera.aspect):Math.max(66,74/camera.aspect)}
  if(next==='city')lux=false;
  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
@@ -2771,13 +2772,13 @@ for(const button of document.querySelectorAll('#floorLevels button')) button.onc
 q('#terrace').onclick=()=>{
  const door=layout.terraceDoor;if(!door)return;
  stairCameraOffset=0;
- eye.copy(world(V(door.x,1.64,door.z-1.05)));yaw=site.heading+Math.PI;pitch=-.06;
+ eye.copy(world(V(door.x,1.64,door.z-1.05)));yaw=site.floorHeading+Math.PI;pitch=-.06;
  walkingTo=null;keys.clear();pose();canvas.focus();
 };
 q('#stairs').onclick=()=>{
  const entry=centropolisStairEntry(activeLevel);
  stairCameraOffset=0;
- eye.copy(world(V(entry.x,1.64,entry.z)));yaw=site.heading-Math.PI/2;pitch=-.12;
+ eye.copy(world(V(entry.x,1.64,entry.z)));yaw=site.floorHeading-Math.PI/2;pitch=-.12;
  walkingTo=null;keys.clear();pose();canvas.focus();
 };
 function setSettings(open){
